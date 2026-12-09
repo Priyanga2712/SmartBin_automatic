@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BinAlert – SmartBin Dashboard</title>
+<meta name="description" content="BinAlert: demo dashboard for the SmartBin smart campus waste monitoring project by team SPARKSYNC.">
+<style>
+  :root {
+    --bg: #f4f7f5; --card: #ffffff; --text: #17251e; --muted: #5d6f65;
+    --border: #d9e3dd; --green: #1f9d55; --red: #d64545; --amber: #e0a21b;
+    --accent: #14633f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1613; --card: #17211c; --text: #e8f1ec; --muted: #93a79c;
+      --border: #28372f; --green: #3ecf7d; --red: #ff6b6b; --amber: #f2b84b;
+      --accent: #3ecf7d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.45;
+  }
+  header { padding: 20px 16px 8px; max-width: 900px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 1.6rem; color: var(--accent); }
+  .sub { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+  .demo-note {
+    margin-top: 10px; padding: 8px 12px; border-radius: 8px; font-size: .82rem;
+    background: color-mix(in srgb, var(--amber) 15%, transparent);
+    border: 1px solid var(--amber);
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 8px 16px 40px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+  .stat {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; text-align: center;
+  }
+  .stat b { display: block; font-size: 1.6rem; }
+  .stat span { color: var(--muted); font-size: .78rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 10px; padding: 9px 14px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+  }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  @media (prefers-color-scheme: dark) { button.primary { color: #0a1a12; } }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .bin {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; border-left: 6px solid var(--green);
+  }
+  .bin.alert { border-left-color: var(--red); }
+  .bin-head { display: flex; justify-content: space-between; align-items: center; }
+  .bin-head h3 { margin: 0; font-size: 1.05rem; }
+  .loc { color: var(--muted); font-size: .82rem; margin-bottom: 8px; }
+  .badge {
+    font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    color: #fff; background: var(--green);
+  }
+  .alert .badge { background: var(--red); }
+  .bar { height: 12px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+  .bar > div { height: 100%; background: var(--green); transition: width .4s; }
+  .bar > div.warn { background: var(--amber); }
+  .bar > div.full { background: var(--red); }
+  .row { display: flex; justify-content: space-between; font-size: .85rem; color: var(--muted); }
+  .bin button { width: 100%; margin-top: 10px; }
+  h2 { font-size: 1.1rem; margin: 24px 0 8px; }
+  ul.history { list-style: none; margin: 0; padding: 0; }
+  ul.history li {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 12px; margin-bottom: 6px; font-size: .88rem;
+    display: flex; justify-content: space-between; gap: 10px;
+  }
+  .empty { color: var(--muted); font-size: .88rem; }
+  footer { text-align: center; color: var(--muted); font-size: .78rem; padding: 20px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>BinAlert</h1>
+  <div class="sub">SmartBin cleaner dashboard · Team SPARKSYNC · KPRIET</div>
+  <div class="demo-note">Demo mode: sensor values are simulated. Live Arduino integration is future work.</div>
+</header>
+
+<main>
+  <section class="stats" aria-label="Summary">
+    <div class="stat"><b id="sTotal">0</b><span>Bins monitored</span></div>
+    <div class="stat"><b id="sAlerts">0</b><span>Active alerts</span></div>
+    <div class="stat"><b id="sCollected">0</b><span>Collections</span></div>
+  </section>
+
+  <div class="controls">
+    <button class="primary" id="btnSim">Simulate sensor update</button>
+    <button id="btnAuto">Auto-simulate: Off</button>
+    <button id="btnReset">Reset demo</button>
+  </div>
+
+  <section class="grid" id="bins" aria-label="Bins"></section>
+
+  <h2>Collection history</h2>
+  <ul class="history" id="history"></ul>
+  <div class="empty" id="historyEmpty">No collections recorded yet.</div>
+</main>
+
+<footer>SmartBin · Fusion Hardware Hackathon · Problem Statement SC16</footer>
+
+<script>
+  var INITIAL = [
+    { id: 1, loc: "Library Entrance", fill: 35, floorWaste: false },
+    { id: 2, loc: "Canteen Corridor", fill: 62, floorWaste: false },
+    { id: 3, loc: "Hostel Block A", fill: 18, floorWaste: false },
+    { id: 4, loc: "Admin Block Lobby", fill: 78, floorWaste: false }
+  ];
+  var FULL_AT = 80;
+  var bins, logList, collected, autoTimer = null;
+
+  function init() {
+    bins = JSON.parse(JSON.stringify(INITIAL));
+    logList = [];
+    collected = 0;
+    render();
+  }
+
+  function isAlert(b) { return b.fill >= FULL_AT || b.floorWaste; }
+
+  function reason(b) {
+    var r = [];
+    if (b.fill >= FULL_AT) r.push("Bin full");
+    if (b.floorWaste) r.push("Floor waste");
+    return r.join(" + ");
+  }
+
+  function render() {
+    var wrap = document.getElementById("bins");
+    wrap.innerHTML = "";
+    bins.forEach(function (b) {
+      var alert = isAlert(b);
+      var cls = b.fill >= FULL_AT ? "full" : (b.fill >= 60 ? "warn" : "");
+      var el = document.createElement("div");
+      el.className = "bin" + (alert ? " alert" : "");
+      el.innerHTML =
+        '<div class="bin-head"><h3>Bin ' + b.id + '</h3>' +
+        '<span class="badge">' + (alert ? "ALERT" : "OK") + '</span></div>' +
+        '<div class="loc">' + b.loc + '</div>' +
+        '<div class="bar"><div class="' + cls + '" style="width:' + b.fill + '%"></div></div>' +
+        '<div class="row"><span>Fill level</span><b>' + b.fill + '%</b></div>' +
+        '<div class="row"><span>Floor area</span><b>' + (b.floorWaste ? "Waste detected" : "Clear") + '</b></div>' +
+        (alert ? '<div class="row"><span>Reason</span><b>' + reason(b) + '</b></div>' : "") +
+        '<button class="primary" data-id="' + b.id + '"' + (alert ? "" : " disabled") + '>Collect Waste</button>';
+      wrap.appendChild(el);
+    });
+
+    wrap.querySelectorAll("button[data-id]").forEach(function (btn) {
+      btn.addEventListener("click", function () { collect(Number(btn.dataset.id)); });
+    });
+
+    document.getElementById("sTotal").textContent = bins.length;
+    document.getElementById("sAlerts").textContent = bins.filter(isAlert).length;
+    document.getElementById("sCollected").textContent = collected;
+
+    var ul = document.getElementById("history");
+    ul.innerHTML = "";
+    logList.forEach(function (h) {
+      var li = document.createElement("li");
+      li.innerHTML = "<span><b>Bin " + h.id + "</b> · " + h.loc + " · " + h.reason + "</span><span>" + h.time + "</span>";
+      ul.appendChild(li);
+    });
+    document.getElementById("historyEmpty").style.display = logList.length ? "none" : "block";
+  }
+
+  function collect(id) {
+    var b = bins.find(function (x) { return x.id === id; });
+    if (!b || !isAlert(b)) return;
+    logList.unshift({
+      id: b.id, loc: b.loc, reason: reason(b),
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    });
+    logList = logList.slice(0, 10);
+    b.fill = 0;
+    b.floorWaste = false;
+    collected++;
+    render();
+  }
+
+  function simulate() {
+    bins.forEach(function (b) {
+      b.fill = Math.min(100, b.fill + Math.floor(Math.random() * 13));
+      if (!b.floorWaste && Math.random() < 0.12) b.floorWaste = true;
+    });
+    render();
+  }
+
+  document.getElementById("btnSim").addEventListener("click", simulate);
+  document.getElementById("btnReset").addEventListener("click", function () {
+    stopAuto(); init();
+  });
+  document.getElementById("btnAuto").addEventListener("click", function () {
+    if (autoTimer) { stopAuto(); } else {
+      autoTimer = setInterval(simulate, 3000);
+      this.textContent = "Auto-simulate: On";
+    }
+  });
+
+  function stopAuto() {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    document.getElementById("btnAuto").textContent = "Auto-simulate: Off";
+  }
+
+  init();
+</script>
+</body>
+</html>
