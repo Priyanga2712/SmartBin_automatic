@@ -79,9 +79,7 @@ SmartBin/
 5. Place an object in the floor area or at the bin's full-level distance to see the red LED and buzzer respond.
 
 ### Website
-Open `index.html` in a browser (demo mode uses simulated data).
-
-**Live demo:** https://priyanga2712.github.io/SmartBin/
+Open `index.html` in a browser 
 
 ## Applications
 
@@ -96,7 +94,3 @@ Campuses, canteens, libraries, hostels, corridors, public buildings, office camp
 - Role-based login for cleaners and administrators
 - Historical data analysis to optimise collection schedules
 - Scaling to many bins across campus
-
-## Documentation
-
-Full report and presentation are in the [`docs/`](docs/) folder
